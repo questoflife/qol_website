@@ -19,13 +19,19 @@ document.querySelectorAll(".donation-controls").forEach(function (controls) {
         if (amount === null) {
             message = "Enter a valid amount";
         } else if (amount < minimum) {
-            message = "Enter at least " + pounds(minimum);
+            message = "Minimum " + pounds(minimum);
         } else if (amount > maximum) {
-            message = "Enter " + pounds(maximum) + " or less";
+            message = "Maximum " + pounds(maximum);
         }
 
         button.disabled = Boolean(message);
         error.textContent = editError || message;
+        if (!editError && amount !== null && amount > maximum) {
+            const contact = document.createElement("a");
+            contact.href = "mailto:admin@questoflife.org";
+            contact.textContent = "admin@questoflife.org";
+            error.append(". For larger donations, email ", contact);
+        }
         error.hidden = !error.textContent;
         if (!message) {
             input.removeAttribute("aria-invalid");
