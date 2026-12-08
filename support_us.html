@@ -140,6 +140,7 @@
                     <br>
                     <div class="mycard clear-mycard centred-mycard">
                         <div class="mycard-content-block">
+                            <p id="donation-return-status" class="small-mycard-text" role="status" hidden></p>
                             <button type="button" class="collapsible">
                                 <div>
                                     <i class="fa-icon fa-solid fa-hand-holding-dollar"></i>
@@ -231,7 +232,8 @@
                                 <br>
                                 <div class="medium-mycard-text">One-Off Donations via Credit / Debit Card</div>
                                 <div class="one-off-donations">
-                                    <div class="donation-controls">
+                                    <div class="donation-controls" data-donation-path="/v1/donations/one-off"
+                                        data-turnstile-action="donate_one_off">
                                         <div class="donation-row">
                                             <label class="donation-amount">
                                                 <span class="visually-hidden">One-off donation amount in pounds</span>
@@ -245,6 +247,7 @@
                                                 aria-label="Donate once">Donate</button>
                                         </div>
                                         <p class="donation-error" id="donation-one-off-error" hidden></p>
+                                        <div class="donation-turnstile"></div>
                                         <p class="donation-status" role="status"></p>
                                     </div>
                                 </div>
@@ -252,7 +255,8 @@
                                 <br>
                                 <div class="medium-mycard-text">Monthly Donations via Credit / Debit Card</div>
                                 <div id="monthly-donation-group" class="monthly-donations">
-                                    <div class="donation-controls">
+                                    <div class="donation-controls" data-donation-path="/v1/donations/monthly"
+                                        data-turnstile-action="donate_monthly">
                                         <div class="donation-row">
                                             <label class="donation-amount">
                                                 <span class="visually-hidden">Monthly donation amount in pounds</span>
@@ -266,6 +270,7 @@
                                                 aria-label="Donate monthly">Donate</button>
                                         </div>
                                         <p class="donation-error" id="donation-monthly-error" hidden></p>
+                                        <div class="donation-turnstile"></div>
                                         <p class="donation-status" role="status"></p>
                                     </div>
                                 </div>

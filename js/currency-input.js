@@ -7,6 +7,7 @@ function attachCurrencyInput(input, onEdit) {
 
     // Treat paste as a new amount and check it before changing the field.
     input.addEventListener("paste", function (event) {
+        if (input.readOnly) return;
         event.preventDefault();
         const text = event.clipboardData.getData("text/plain");
         if (text.length > maxLength) {

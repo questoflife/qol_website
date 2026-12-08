@@ -1,3 +1,109 @@
+// Development checkout configuration. These values are public.
+const developmentDonations = {
+    workerUrl: "https://qol-donations.questoflifeorg.workers.dev",
+    siteKey: "0x4AAAAAAGc_CzwgY8nN6ac6",
+};
+let turnstileLoading;
+function loadTurnstile() {
+    if (window.turnstile) return window.turnstile;
+    if (!turnstileLoading) {
+        turnstileLoading = new Promise(function (resolve, reject) {
+            const script = document.createElement("script");
+            script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+            script.onload = function () {
+                resolve(window.turnstile);
+            };
+            script.onerror = function () {
+                script.remove();
+                reject();
+            };
+            document.head.append(script);
+        }).finally(function () {
+            turnstileLoading = undefined;
+        });
+    }
+    return turnstileLoading;
+}
+
+// Render a fresh challenge for this button and remove it once the attempt ends.
+async function getDonationToken(controls) {
+    const turnstile = await loadTurnstile();
+    const container = controls.querySelector(".donation-turnstile");
+    let widget;
+    try {
+        return await new Promise(function (resolve, reject) {
+            widget = turnstile.render(container, {
+                sitekey: developmentDonations.siteKey,
+                action: controls.dataset.turnstileAction,
+                appearance: "interaction-only",
+                size: "compact",
+                "response-field": false,
+                retry: "never",
+                callback: resolve,
+                "error-callback": reject,
+                "expired-callback": reject,
+                "timeout-callback": reject,
+                "unsupported-callback": reject,
+            });
+            if (!widget) reject();
+        });
+    } finally {
+        if (widget) turnstile.remove(widget);
+    }
+}
+
+// Both Worker modes share the same request. Only Stripe Checkout can redirect the page.
+async function submitDonation(controls, amountPence, status) {
+    const turnstileToken = await getDonationToken(controls);
+    const response = await fetch(developmentDonations.workerUrl + controls.dataset.donationPath, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amountPence: Number(amountPence), turnstileToken }),
+        signal: AbortSignal.timeout(15000),
+    });
+    if (response.status === 429) {
+        status.textContent = "Too many attempts. Please wait before trying again.";
+        return;
+    }
+    if (response.status === 503) {
+        status.textContent = "Online donations are temporarily unavailable. Please try again later.";
+        return;
+    }
+    if (response.status === 403) {
+        const result = await response.json().catch(() => null);
+        if (result?.error === "verification_failed") {
+            status.textContent = "Verification failed. Please try again.";
+            return;
+        }
+    }
+    if (response.status !== 200) throw new Error("Donation request failed");
+
+    const result = await response.json();
+    if (result?.verified === true) {
+        status.textContent = "Verification passed. No payment was started.";
+        return;
+    }
+    if (typeof result?.checkoutUrl === "string") {
+        const checkout = new URL(result.checkoutUrl);
+        if (checkout.origin === "https://checkout.stripe.com" && !checkout.username && !checkout.password) {
+            window.location.assign(checkout.href);
+            return;
+        }
+    }
+    throw new Error("Unexpected donation response");
+}
+
+// Stripe's return URL selects a message above the collapsed Donate panel.
+const donationReturnStatus = document.getElementById("donation-return-status");
+const donationReturn = new URLSearchParams(window.location.search).get("donation");
+if (donationReturn === "success") {
+    donationReturnStatus.textContent = "Thank you for supporting Quest of Life!";
+    donationReturnStatus.hidden = false;
+} else if (donationReturn === "cancelled") {
+    donationReturnStatus.textContent = "Checkout was cancelled. You can try again below.";
+    donationReturnStatus.hidden = false;
+}
+
 // Connect each donation field to the limits set in the page. Show feedback
 // and enable Donate when the current amount is within those limits.
 document.querySelectorAll(".donation-controls").forEach(function (controls) {
@@ -7,6 +113,7 @@ document.querySelectorAll(".donation-controls").forEach(function (controls) {
     const status = controls.querySelector(".donation-status");
     const minimum = BigInt(input.dataset.minPence);
     const maximum = BigInt(input.dataset.maxPence);
+    let pending = false;
 
     function pounds(pence) {
         return "£" + pence / 100n + "." + String(pence % 100n).padStart(2, "0");
@@ -24,7 +131,7 @@ document.querySelectorAll(".donation-controls").forEach(function (controls) {
             message = "Maximum " + pounds(maximum);
         }
 
-        button.disabled = Boolean(message);
+        button.disabled = pending || Boolean(message);
         error.textContent = editError || message;
         if (!editError && amount !== null && amount > maximum) {
             const contact = document.createElement("a");
@@ -38,6 +145,7 @@ document.querySelectorAll(".donation-controls").forEach(function (controls) {
         } else {
             input.setAttribute("aria-invalid", "true");
         }
+        return message ? null : amount;
     }
 
     // Recheck after the editor finishes so validation sees the final amount.
@@ -45,8 +153,24 @@ document.querySelectorAll(".donation-controls").forEach(function (controls) {
         status.textContent = "";
         validate(message);
     });
-    button.addEventListener("click", function () {
-        status.textContent = "Checkout is unavailable in this preview.";
+    button.addEventListener("click", async function () {
+        if (pending) return;
+        const amount = validate();
+        if (amount === null) return;
+
+        pending = true;
+        button.disabled = true;
+        input.readOnly = true;
+        status.textContent = "";
+        try {
+            await submitDonation(controls, amount, status);
+        } catch {
+            status.textContent = "Couldn’t start the donation. Please try again.";
+        } finally {
+            pending = false;
+            input.readOnly = false;
+            validate();
+        }
     });
     validate();
 });
