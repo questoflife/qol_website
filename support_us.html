@@ -140,7 +140,12 @@
                     <br>
                     <div class="mycard clear-mycard centred-mycard">
                         <div class="mycard-content-block">
-                            <p id="donation-return-status" class="small-mycard-text" role="status" hidden></p>
+                            <dialog id="donation-return-dialog" aria-labelledby="donation-return-title">
+                                <h2 id="donation-return-title" class="popup-title"></h2>
+                                <form method="dialog">
+                                    <button class="cta-button" type="submit" autofocus>OK</button>
+                                </form>
+                            </dialog>
                             <button type="button" class="collapsible">
                                 <div>
                                     <i class="fa-icon fa-solid fa-hand-holding-dollar"></i>

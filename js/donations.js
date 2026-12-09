@@ -120,15 +120,19 @@ async function submitDonation(controls, amountPence, status) {
     throw new Error("Unexpected donation response");
 }
 
-// Stripe's return URL selects a message above the collapsed Donate panel.
-const donationReturnStatus = document.getElementById("donation-return-status");
-const donationReturn = new URLSearchParams(window.location.search).get("donation");
-if (donationReturn === "success") {
-    donationReturnStatus.textContent = "Thank you for supporting Quest of Life!";
-    donationReturnStatus.hidden = false;
-} else if (donationReturn === "cancelled") {
-    donationReturnStatus.textContent = "Checkout was cancelled. You can try again below.";
-    donationReturnStatus.hidden = false;
+// Show the Checkout return message once, then clear it from the URL when dismissed.
+const donationReturnUrl = new URL(window.location.href);
+const donationReturn = donationReturnUrl.searchParams.get("donation");
+if (donationReturn === "success" || donationReturn === "cancelled") {
+    const dialog = document.getElementById("donation-return-dialog");
+    document.getElementById("donation-return-title").textContent = donationReturn === "success"
+        ? "Thank you for supporting Quest of Life!"
+        : "Checkout was cancelled";
+    dialog.addEventListener("close", function () {
+        donationReturnUrl.searchParams.delete("donation");
+        window.history.replaceState(window.history.state, "", donationReturnUrl);
+    }, { once: true });
+    dialog.showModal();
 }
 
 // Connect each donation field to the limits set in the page. Show feedback

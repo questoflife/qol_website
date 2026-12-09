@@ -93,6 +93,25 @@
     text-wrap: wrap;
 }
 
+#donation-return-dialog {
+    width: min(34rem, calc(100% - 2rem));
+    padding: 2rem;
+    border: 8px solid var(--color-blue);
+    border-radius: var(--corner-radius-big);
+    background-color: var(--color-light);
+    color: var(--color-dark);
+    text-align: center;
+}
+
+#donation-return-dialog::backdrop {
+    background-color: var(--color-dark-a-bit-transparent);
+}
+
+#donation-return-title {
+    margin: 0 0 1.5rem;
+    font-size: clamp(1.75rem, 5vw, 2.75rem);
+}
+
 .donation-row {
     display: flex;
     flex-wrap: wrap;
