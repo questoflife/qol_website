@@ -114,7 +114,7 @@ async function submitDonation(controls, amountPence, status) {
         const checkout = new URL(result.checkoutUrl);
         if (checkout.origin === "https://checkout.stripe.com" && !checkout.username && !checkout.password) {
             window.location.assign(checkout.href);
-            return;
+            return true;
         }
     }
     throw new Error("Unexpected donation response");
@@ -135,6 +135,24 @@ if (donationReturn === "success" || donationReturn === "cancelled") {
     dialog.showModal();
 }
 
+// Only one donation form can submit at a time.
+let pendingDonation = null;
+let openingCheckout = false;
+const refreshDonationControls = [];
+
+function setPendingDonation(controls) {
+    pendingDonation = controls;
+    refreshDonationControls.forEach(refresh => refresh());
+}
+
+// The browser can restore the locked page when the donor goes back from Stripe.
+window.addEventListener("pageshow", function (event) {
+    if (event.persisted && openingCheckout) {
+        openingCheckout = false;
+        setPendingDonation(null);
+    }
+});
+
 // Connect each donation field to the limits set in the page. Show feedback
 // and enable Donate when the current amount is within those limits.
 document.querySelectorAll(".donation-controls").forEach(function (controls) {
@@ -144,7 +162,13 @@ document.querySelectorAll(".donation-controls").forEach(function (controls) {
     const status = controls.querySelector(".donation-status");
     const minimum = BigInt(input.dataset.minPence);
     const maximum = BigInt(input.dataset.maxPence);
-    let pending = false;
+    let amountIsValid = false;
+
+    function refreshControls() {
+        button.disabled = pendingDonation !== null || !amountIsValid;
+        input.readOnly = pendingDonation === controls;
+    }
+    refreshDonationControls.push(refreshControls);
 
     function pounds(pence) {
         return "£" + pence / 100n + "." + String(pence % 100n).padStart(2, "0");
@@ -162,7 +186,8 @@ document.querySelectorAll(".donation-controls").forEach(function (controls) {
             message = "Maximum " + pounds(maximum);
         }
 
-        button.disabled = pending || Boolean(message);
+        amountIsValid = !message;
+        refreshControls();
         error.textContent = editError || message;
         if (!editError && amount !== null && amount > maximum) {
             const contact = document.createElement("a");
@@ -186,28 +211,26 @@ document.querySelectorAll(".donation-controls").forEach(function (controls) {
     });
     controls.addEventListener("submit", async function (event) {
         event.preventDefault();
-        if (pending) return;
+        if (pendingDonation) return;
         const amount = validate();
         if (amount === null) return;
 
         const focusBeforeSubmit = document.activeElement;
-        pending = true;
-        button.disabled = true;
-        input.readOnly = true;
+        setPendingDonation(controls);
         try {
-            await submitDonation(controls, amount, status);
+            openingCheckout = await submitDonation(controls, amount, status) === true;
         } catch (error) {
             status.textContent = error === securityCheckExpired
                 ? "The security check expired. Click Donate to start a new check."
                 : "Couldn’t start the donation. Please try again.";
         } finally {
-            pending = false;
-            input.readOnly = false;
-            validate();
-            // Removing the challenge can leave keyboard focus on the page body.
-            if (document.activeElement === document.body) {
-                const focusTarget = controls.contains(focusBeforeSubmit) ? focusBeforeSubmit : button;
-                focusTarget.focus({ preventScroll: true });
+            if (!openingCheckout) {
+                setPendingDonation(null);
+                // Removing the challenge can leave keyboard focus on the page body.
+                if (document.activeElement === document.body) {
+                    const focusTarget = controls.contains(focusBeforeSubmit) ? focusBeforeSubmit : button;
+                    focusTarget.focus({ preventScroll: true });
+                }
             }
         }
     });
