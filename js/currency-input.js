@@ -33,11 +33,12 @@ function attachCurrencyInput(input, onEdit) {
             value = previous.slice(0, cursor) + previous.slice(oldPoint);
         }
 
-        applyAmount(value, cursor);
+        const typedPoint = event.inputType === "insertText" && event.data === ".";
+        applyAmount(value, cursor, typedPoint);
     }
 
     // Clean up the text, format it as pounds and pence, and report the result.
-    function applyAmount(text, cursor) {
+    function applyAmount(text, cursor, typedPoint = false) {
         const pasted = cursor === undefined;
         const value = text.replace(/[^0-9.]/g, "");
         if (pasted && !/[0-9]/.test(value)) {
@@ -52,13 +53,16 @@ function attachCurrencyInput(input, onEdit) {
         const pence = decimalParts.join("").slice(0, 2).padEnd(2, "0");
         const formatted = pounds + "." + pence;
 
-        // Keep the cursor near a simple edit. Use the end when paste or cleanup
-        // makes the old position less useful.
+        // After typing a point, put the cursor just after the decimal separator.
+        // For other edits, keep it near the edit or use the end after cleanup.
         if (pasted || input.value !== formatted) {
             input.value = formatted;
-            const position = pasted || text !== value || decimalParts.length > 1
-                ? formatted.length
-                : Math.max(0, Math.min(cursor + pounds.length - whole.length, formatted.length));
+            let position = formatted.length;
+            if (typedPoint) {
+                position = pounds.length + 1;
+            } else if (!pasted && text === value && decimalParts.length <= 1) {
+                position = Math.max(0, Math.min(cursor + pounds.length - whole.length, formatted.length));
+            }
             input.setSelectionRange(position, position);
         }
         previous = formatted;
