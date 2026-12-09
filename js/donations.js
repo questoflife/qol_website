@@ -3,6 +3,8 @@ const developmentDonations = {
     workerUrl: "https://qol-donations.questoflifeorg.workers.dev",
     siteKey: "0x4AAAAAAGc_CzwgY8nN6ac6",
 };
+const turnstileWaitMs = 15000;
+const securityCheckExpired = Symbol();
 let turnstileLoading;
 function loadTurnstile() {
     if (window.turnstile) return window.turnstile;
@@ -10,13 +12,18 @@ function loadTurnstile() {
         turnstileLoading = new Promise(function (resolve, reject) {
             const script = document.createElement("script");
             script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-            script.onload = function () {
-                resolve(window.turnstile);
-            };
-            script.onerror = function () {
+            function fail() {
+                clearTimeout(loadTimer);
                 script.remove();
                 reject();
+            }
+            // Release the shared script load so the next attempt can retry it.
+            const loadTimer = setTimeout(fail, turnstileWaitMs);
+            script.onload = function () {
+                clearTimeout(loadTimer);
+                resolve(window.turnstile);
             };
+            script.onerror = fail;
             document.head.append(script);
         }).finally(function () {
             turnstileLoading = undefined;
@@ -26,28 +33,45 @@ function loadTurnstile() {
 }
 
 // Render a fresh challenge for this button and remove it once the attempt ends.
-async function getDonationToken(controls) {
-    const turnstile = await loadTurnstile();
+async function getDonationToken(controls, status) {
     const container = controls.querySelector(".donation-turnstile");
+    const loading = loadTurnstile();
+    let turnstile;
     let widget;
+    let timer;
+    let active = true;
     try {
         return await new Promise(function (resolve, reject) {
-            widget = turnstile.render(container, {
-                sitekey: developmentDonations.siteKey,
-                action: controls.dataset.turnstileAction,
-                appearance: "interaction-only",
-                size: container.clientWidth >= 300 ? "normal" : "compact",
-                "response-field": false,
-                retry: "never",
-                callback: resolve,
-                "error-callback": reject,
-                "expired-callback": reject,
-                "timeout-callback": reject,
-                "unsupported-callback": reject,
-            });
-            if (!widget) reject();
+            timer = setTimeout(reject, turnstileWaitMs);
+            Promise.resolve(loading).then(function (api) {
+                if (!active) return;
+                turnstile = api;
+                const expire = () => reject(securityCheckExpired);
+                widget = turnstile.render(container, {
+                    sitekey: developmentDonations.siteKey,
+                    action: controls.dataset.turnstileAction,
+                    appearance: "interaction-only",
+                    size: container.clientWidth >= 300 ? "normal" : "compact",
+                    "response-field": false,
+                    retry: "never",
+                    "refresh-timeout": "never",
+                    "before-interactive-callback": function () {
+                        if (!active) return;
+                        clearTimeout(timer);
+                        status.textContent = "Please complete the security check.";
+                    },
+                    callback: resolve,
+                    "error-callback": reject,
+                    "expired-callback": expire,
+                    "timeout-callback": expire,
+                    "unsupported-callback": reject,
+                });
+                if (!widget) reject();
+            }).catch(reject);
         });
     } finally {
+        active = false;
+        clearTimeout(timer);
         if (widget) turnstile.remove(widget);
     }
 }
@@ -55,7 +79,7 @@ async function getDonationToken(controls) {
 // Both Worker modes share the same request. Only Stripe Checkout can redirect the page.
 async function submitDonation(controls, amountPence, status) {
     status.textContent = "Verifying your donation request…";
-    const turnstileToken = await getDonationToken(controls);
+    const turnstileToken = await getDonationToken(controls, status);
     status.textContent = "Connecting to online donations…";
     const response = await fetch(developmentDonations.workerUrl + controls.dataset.donationPath, {
         method: "POST",
@@ -168,8 +192,10 @@ document.querySelectorAll(".donation-controls").forEach(function (controls) {
         input.readOnly = true;
         try {
             await submitDonation(controls, amount, status);
-        } catch {
-            status.textContent = "Couldn’t start the donation. Please try again.";
+        } catch (error) {
+            status.textContent = error === securityCheckExpired
+                ? "The security check expired. Click Donate to start a new check."
+                : "Couldn’t start the donation. Please try again.";
         } finally {
             pending = false;
             input.readOnly = false;
