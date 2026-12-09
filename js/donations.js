@@ -36,7 +36,7 @@ async function getDonationToken(controls) {
                 sitekey: developmentDonations.siteKey,
                 action: controls.dataset.turnstileAction,
                 appearance: "interaction-only",
-                size: "compact",
+                size: container.clientWidth >= 300 ? "normal" : "compact",
                 "response-field": false,
                 retry: "never",
                 callback: resolve,
@@ -54,12 +54,15 @@ async function getDonationToken(controls) {
 
 // Both Worker modes share the same request. Only Stripe Checkout can redirect the page.
 async function submitDonation(controls, amountPence, status) {
+    status.textContent = "Verifying your donation request…";
     const turnstileToken = await getDonationToken(controls);
+    status.textContent = "Connecting to online donations…";
     const response = await fetch(developmentDonations.workerUrl + controls.dataset.donationPath, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ amountPence: Number(amountPence), turnstileToken }),
-        signal: AbortSignal.timeout(15000),
+        // Allow for the Worker's two sequential 10-second calls and the browser round trip.
+        signal: AbortSignal.timeout(25000),
     });
     if (response.status === 429) {
         status.textContent = "Too many attempts. Please wait before trying again.";
@@ -153,15 +156,16 @@ document.querySelectorAll(".donation-controls").forEach(function (controls) {
         status.textContent = "";
         validate(message);
     });
-    button.addEventListener("click", async function () {
+    controls.addEventListener("submit", async function (event) {
+        event.preventDefault();
         if (pending) return;
         const amount = validate();
         if (amount === null) return;
 
+        const focusBeforeSubmit = document.activeElement;
         pending = true;
         button.disabled = true;
         input.readOnly = true;
-        status.textContent = "";
         try {
             await submitDonation(controls, amount, status);
         } catch {
@@ -170,6 +174,11 @@ document.querySelectorAll(".donation-controls").forEach(function (controls) {
             pending = false;
             input.readOnly = false;
             validate();
+            // Removing the challenge can leave keyboard focus on the page body.
+            if (document.activeElement === document.body) {
+                const focusTarget = controls.contains(focusBeforeSubmit) ? focusBeforeSubmit : button;
+                focusTarget.focus({ preventScroll: true });
+            }
         }
     });
     validate();

@@ -232,47 +232,49 @@
                                 <br>
                                 <div class="medium-mycard-text">One-Off Donations via Credit / Debit Card</div>
                                 <div class="one-off-donations">
-                                    <div class="donation-controls" data-donation-path="/v1/donations/one-off"
+                                    <form class="donation-controls" data-donation-path="/v1/donations/one-off"
                                         data-turnstile-action="donate_one_off">
                                         <div class="donation-row">
                                             <label class="donation-amount">
                                                 <span class="visually-hidden">One-off donation amount in pounds</span>
                                                 <span aria-hidden="true">&pound;</span>
-                                                <input type="text" inputmode="decimal" maxlength="16" value="10.00"
+                                                <input id="donation-one-off-amount" name="amount" type="text"
+                                                    inputmode="decimal" maxlength="16" value="10.00"
                                                     data-min-pence="400" data-max-pence="50000"
                                                     aria-describedby="donation-one-off-error">
                                                 <i class="fa-solid fa-pencil" aria-hidden="true"></i>
                                             </label>
-                                            <button class="cta-button donate-button" type="button" disabled
+                                            <button class="cta-button donate-button" type="submit" disabled
                                                 aria-label="Donate once">Donate</button>
                                         </div>
                                         <p class="donation-error" id="donation-one-off-error" hidden></p>
-                                        <div class="donation-turnstile"></div>
                                         <p class="donation-status" role="status"></p>
-                                    </div>
+                                        <div class="donation-turnstile"></div>
+                                    </form>
                                 </div>
                                 <br>
                                 <br>
                                 <div class="medium-mycard-text">Monthly Donations via Credit / Debit Card</div>
                                 <div id="monthly-donation-group" class="monthly-donations">
-                                    <div class="donation-controls" data-donation-path="/v1/donations/monthly"
+                                    <form class="donation-controls" data-donation-path="/v1/donations/monthly"
                                         data-turnstile-action="donate_monthly">
                                         <div class="donation-row">
                                             <label class="donation-amount">
                                                 <span class="visually-hidden">Monthly donation amount in pounds</span>
                                                 <span aria-hidden="true">&pound;</span>
-                                                <input type="text" inputmode="decimal" maxlength="16" value="5.00"
+                                                <input id="donation-monthly-amount" name="amount" type="text"
+                                                    inputmode="decimal" maxlength="16" value="5.00"
                                                     data-min-pence="400" data-max-pence="50000"
                                                     aria-describedby="donation-monthly-error">
                                                 <i class="fa-solid fa-pencil" aria-hidden="true"></i>
                                             </label>
-                                            <button class="cta-button donate-button" type="button" disabled
+                                            <button class="cta-button donate-button" type="submit" disabled
                                                 aria-label="Donate monthly">Donate</button>
                                         </div>
                                         <p class="donation-error" id="donation-monthly-error" hidden></p>
-                                        <div class="donation-turnstile"></div>
                                         <p class="donation-status" role="status"></p>
-                                    </div>
+                                        <div class="donation-turnstile"></div>
+                                    </form>
                                 </div>
                                 <br>
                                 <br>
