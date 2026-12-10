@@ -86,7 +86,7 @@ function showDonationProgress(status, message) {
 
 // Both Worker modes share the same request. Only Stripe Checkout can redirect the page.
 async function submitDonation(controls, amountPence, status) {
-    showDonationProgress(status, "Checking with Cloudflare…");
+    showDonationProgress(status, "Running a security check with Cloudflare…");
     const turnstileToken = await getDonationToken(controls, status);
     showDonationProgress(status, "Preparing your donation…");
     const response = await fetch(developmentDonations.workerUrl + controls.dataset.donationPath, {
