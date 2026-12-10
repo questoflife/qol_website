@@ -58,7 +58,7 @@ async function getDonationToken(controls, status) {
                     "before-interactive-callback": function () {
                         if (!active) return;
                         clearTimeout(timer);
-                        status.textContent = "Please complete the security check.";
+                        status.textContent = "Please complete the Cloudflare security check below.";
                     },
                     callback: resolve,
                     "error-callback": reject,
@@ -76,11 +76,19 @@ async function getDonationToken(controls, status) {
     }
 }
 
+// Use Bootstrap's spinner for background steps. The status text carries the message.
+function showDonationProgress(status, message) {
+    const spinner = document.createElement("span");
+    spinner.className = "spinner-border spinner-border-sm me-2 donation-spinner";
+    spinner.setAttribute("aria-hidden", "true");
+    status.replaceChildren(spinner, message);
+}
+
 // Both Worker modes share the same request. Only Stripe Checkout can redirect the page.
 async function submitDonation(controls, amountPence, status) {
-    status.textContent = "Verifying your donation request…";
+    showDonationProgress(status, "Checking with Cloudflare…");
     const turnstileToken = await getDonationToken(controls, status);
-    status.textContent = "Connecting to online donations…";
+    showDonationProgress(status, "Preparing your donation…");
     const response = await fetch(developmentDonations.workerUrl + controls.dataset.donationPath, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -99,7 +107,7 @@ async function submitDonation(controls, amountPence, status) {
     if (response.status === 403) {
         const result = await response.json().catch(() => null);
         if (result?.error === "verification_failed") {
-            status.textContent = "Verification failed. Please try again.";
+            status.textContent = "Cloudflare couldn’t verify your request. Please try again.";
             return;
         }
     }
@@ -113,6 +121,7 @@ async function submitDonation(controls, amountPence, status) {
     if (typeof result?.checkoutUrl === "string") {
         const checkout = new URL(result.checkoutUrl);
         if (checkout.origin === "https://checkout.stripe.com" && !checkout.username && !checkout.password) {
+            showDonationProgress(status, "Opening Stripe’s secure checkout…");
             window.location.assign(checkout.href);
             return true;
         }
@@ -150,6 +159,7 @@ function setPendingDonation(controls) {
 window.addEventListener("pageshow", function (event) {
     if (event.persisted && openingCheckout) {
         openingCheckout = false;
+        pendingDonation.querySelector(".donation-status").textContent = "";
         setPendingDonation(null);
     }
 });
@@ -222,7 +232,7 @@ document.querySelectorAll(".donation-controls").forEach(function (controls) {
             openingCheckout = await submitDonation(controls, amount, status) === true;
         } catch (error) {
             status.textContent = error === securityCheckExpired
-                ? "The security check expired. Click Donate to start a new check."
+                ? "The Cloudflare security check expired. Click Donate to start a new check."
                 : "Couldn’t start the donation. Please try again.";
         } finally {
             if (!openingCheckout) {

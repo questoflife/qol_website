@@ -194,6 +194,12 @@
     margin: 0;
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .donation-spinner {
+        display: none;
+    }
+}
+
 .currency-title {
     margin-bottom: 20px;
 }
