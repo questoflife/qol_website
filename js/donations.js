@@ -132,7 +132,8 @@ if (donationReturn === "success" || donationReturn === "cancelled") {
         donationReturnUrl.searchParams.delete("donation");
         window.history.replaceState(window.history.state, "", donationReturnUrl);
     }, { once: true });
-    dialog.showModal();
+    // The Support page reveals the body on DOMContentLoaded, before the dialog can set focus.
+    document.addEventListener("DOMContentLoaded", () => dialog.showModal(), { once: true });
 }
 
 // Only one donation form can submit at a time.

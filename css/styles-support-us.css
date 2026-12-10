@@ -112,6 +112,11 @@
     font-size: clamp(1.75rem, 5vw, 2.75rem);
 }
 
+/* Give the message initial focus without drawing a ring around the text. */
+#donation-return-title:focus {
+    outline: none;
+}
+
 .donation-row {
     display: flex;
     flex-wrap: wrap;
